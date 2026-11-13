@@ -1,6 +1,10 @@
 // Same Flask backend as JARVIS Mobile. In the browser dev server /api is proxied; in the desktop app it is absolute.
 const PROD = (typeof localStorage !== "undefined" && localStorage.getItem("jarvis.backend")) || "https://jarvis-mobile-backend.onrender.com";
-const BASE = import.meta.env.DEV ? "" : PROD;
+export const IS_NATIVE = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const BASE = import.meta.env.DEV && !IS_NATIVE ? "" : (IS_NATIVE && import.meta.env.DEV ? "http://localhost:5050" : PROD);
+// Inside the desktop shell, requests go through Tauri's HTTP plugin so the backend's CORS list does not matter.
+import { fetch as tauriFetch } from "@tauri-apps/plugin-http";
+const fetch: typeof window.fetch = (...a) => (IS_NATIVE ? (tauriFetch as typeof window.fetch)(...a) : window.fetch(...a));
 
 export interface Card { title?: string; big?: string; subtitle?: string; text?: string; rows?: string[][] }
 export interface Turn { type: string; say?: string; card?: Card; error?: string; action?: string; args?: Record<string, unknown> }

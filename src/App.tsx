@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { FluidOrb, OrbState } from "./components/FluidOrb";
-import { ask, speechUrl, speakWithSystemVoice, transcribe, Turn } from "./lib/api";
+import { IS_NATIVE, ask, speechUrl, speakWithSystemVoice, transcribe, Turn } from "./lib/api";
 import { startRecording, Recording } from "./lib/recorder";
 
 type Phase = "idle" | "listening" | "transcribing" | "thinking" | "speaking";
@@ -62,7 +62,12 @@ export default function App() {
 
   // Esc closes the panel in the desktop shell (handled by the native side); here it just stops audio.
   useEffect(() => {
-    const k = (e: KeyboardEvent) => { if (e.key === "Escape") stopSpeaking(); };
+    if (IS_NATIVE) document.documentElement.classList.add("native");
+    const k = (e: KeyboardEvent) => {
+      if (e.key !== "Escape") return;
+      stopSpeaking();
+      if (IS_NATIVE) import("@tauri-apps/api/core").then((m) => m.invoke("hide_panel"));
+    };
     window.addEventListener("keydown", k); return () => window.removeEventListener("keydown", k);
   }, []);
 
