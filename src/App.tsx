@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { FluidOrb, OrbState } from "./components/FluidOrb";
 import { IS_NATIVE, ask, speechUrl, speakWithSystemVoice, transcribe, Turn } from "./lib/api";
+import { runLocalTool } from "./lib/tools";
 import { startRecording, Recording } from "./lib/recorder";
 
 type Phase = "idle" | "listening" | "transcribing" | "thinking" | "speaking";
@@ -30,12 +31,19 @@ export default function App() {
     speakWithSystemVoice(line, done);
   };
 
+  const onTimerDone = (message: string) => {
+    if (IS_NATIVE) import("@tauri-apps/api/core").then((m) => m.invoke("show_panel"));
+    setHeard(""); setTurn({ type: "answer", say: message }); say(message);
+  };
+
   const submit = async (utterance: string) => {
     const u = utterance.trim();
     if (!u) return;
     stopSpeaking(); setError(""); setTurn(null); setHeard(u); setText(""); setPhase("thinking");
     try {
-      const t = await ask(u, history.current.slice(-6));
+      let t = (IS_NATIVE ? await runLocalTool(u, { onTimerDone }).catch(() => null) : null) ?? null;
+      if (t?.type === "forward") t = await ask(String(t.args?.utterance || u), history.current.slice(-6));
+      else if (!t) t = await ask(u, history.current.slice(-6));
       history.current.push({ role: "user", content: u }, { role: "assistant", content: t.say || "" });
       setTurn(t);
       if (t.say) await say(t.say); else setPhase("idle");
